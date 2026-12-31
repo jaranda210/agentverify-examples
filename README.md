@@ -5,6 +5,27 @@
 AgentVerify returns structured business identity evidence, conflicts and confidence
 signals for developers building AI agents, automation and vendor-onboarding workflows.
 
+## Try the verification-to-review workflow offline
+
+See how an application can route a completed, conflicting, unknown or incomplete
+V4 response to a review queue without making a real API request.
+
+```bash
+python3 workflow_demo.py
+python3 workflow_demo.py --self-test
+```
+
+The data is synthetic (not actual company evidence). All routes require human
+review; none authorize a business, approve a supplier or trigger an external action.
+The example uses only Python's standard library.
+
+When ready, [try the BASIC plan on RapidAPI](https://rapidapi.com/txagentverify/api/agentverify)
+and select **0.4.0**. The existing Python, JavaScript and n8n examples explain
+how to make an explicitly authorized request.
+
+[Ask an integration question](https://github.com/jaranda210/agentverify-examples/issues/new?template=integration-question.md)
+if you need a workflow-specific example. Do not include secrets or customer data.
+
 ## Get started
 
 1. Open [AgentVerify on RapidAPI](https://rapidapi.com/txagentverify/api/agentverify).
