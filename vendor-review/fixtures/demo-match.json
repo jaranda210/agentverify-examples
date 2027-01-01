@@ -1,0 +1,17 @@
+{
+  "api_version": "4",
+  "job": {
+    "state": "complete",
+    "result": {
+      "status": "PROCEED",
+      "evidence": [
+        {
+          "synthetic": true,
+          "signal": "name and city match in fictional source"
+        }
+      ],
+      "conflicts": []
+    },
+    "error_code": null
+  }
+}

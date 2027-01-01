@@ -1,0 +1,5 @@
+vendor_id,name,city,state
+demo-match,Fictional Example Supply One,Austin,TX
+demo-conflict,Fictional Example Supply Two,San Antonio,TX
+demo-unknown,Fictional Example Supply Three,Houston,TX
+demo-incomplete,Fictional Example Supply Four,Dallas,TX

@@ -1,0 +1,22 @@
+{
+  "api_version": "4",
+  "job": {
+    "state": "complete",
+    "result": {
+      "status": "CAUTION",
+      "evidence": [
+        {
+          "synthetic": true,
+          "signal": "fictional observation"
+        }
+      ],
+      "conflicts": [
+        {
+          "synthetic": true,
+          "signal": "conflicting fictional address"
+        }
+      ]
+    },
+    "error_code": null
+  }
+}

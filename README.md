@@ -26,6 +26,14 @@ how to make an explicitly authorized request.
 [Ask an integration question](https://github.com/jaranda210/agentverify-examples/issues/new?template=integration-question.md)
 if you need a workflow-specific example. Do not include secrets or customer data.
 
+## Choose your workflow
+
+- **Vendor intake in Python:** [New vendor-onboarding starter](vendor-review/README.md) -- CSV preparation, offline evidence-review demo, and an explicit single-verification option.
+- **n8n:** [Importable review workflow](n8n/README.md) -- process synthetic or previously obtained responses.
+- **API access:** [AgentVerify on RapidAPI](https://rapidapi.com/txagentverify/api/agentverify) -- choose version 0.4.0 and check the current plan limits before running real requests.
+
+Try the examples offline first; no account, API key, or verification credits are needed for the synthetic demonstrations.
+
 ## Get started
 
 1. Open [AgentVerify on RapidAPI](https://rapidapi.com/txagentverify/api/agentverify).
