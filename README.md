@@ -138,3 +138,15 @@ implementation are not included or licensed by this repository.
 - [Step-by-step setup and offline tests](n8n/README.md)
 
 Practice classifying AgentVerify V4 response evidence and producing a prioritized human review worklist. No API key is needed for the synthetic demo. Live AgentVerify requests require a separately configured account; see the V4 instructions above.
+
+
+<!-- agentverify-quickstart-v1 -->
+
+## Start here
+
+AgentVerify V4 (0.4.0) is now the current marketplace version.
+
+- [Developer Quick Start](QUICKSTART.md)
+- [AgentVerify on RapidAPI](https://rapidapi.com/txagentverify/api/agentverify)
+- [n8n Tutorial](n8n/README.md)
+- [Integration Support](https://github.com/jaranda210/agentverify-examples/issues)
