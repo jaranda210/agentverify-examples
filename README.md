@@ -123,3 +123,10 @@ txagentverify@yahoo.com.
 
 These standalone client examples are MIT-licensed; the hosted API and its
 implementation are not included or licensed by this repository.
+
+## n8n business verification review tutorial
+
+- [Import the tested offline workflow](n8n/AgentVerify-n8n-tutorial-final.json)
+- [Step-by-step setup and offline tests](n8n/README.md)
+
+Practice classifying AgentVerify V4 response evidence and producing a prioritized human review worklist. No API key is needed for the synthetic demo. Live AgentVerify requests require a separately configured account; see the V4 instructions above.

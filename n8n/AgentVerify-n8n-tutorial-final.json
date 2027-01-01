@@ -1,0 +1,149 @@
+{
+  "name": "Prioritize business verification reviews with AgentVerify V4 responses",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "ca502834-fce7-518a-a18f-f02a6fe1611c",
+      "name": "Start manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Choose demo for synthetic cases, or pasted for existing V4 response JSON.\nconst inputMode = 'demo';\nconst pastedResponses = []; // Pasted mode: array of full V4 responses (not request bodies).\nconst demo = [\n {example_case:'favorable',api_version:'4',job:{state:'complete',error_code:null,result:{status:'PROCEED',evidence:[{example:'synthetic observation'}],conflicts:[]}}},\n {example_case:'conflicting',api_version:'4',job:{state:'complete',error_code:null,result:{status:'CAUTION',evidence:[{example:'synthetic observation'}],conflicts:[{example:'synthetic conflict'}]}}},\n {example_case:'unknown',api_version:'4',job:{state:'complete',error_code:null,result:{status:'UNKNOWN',evidence:[],conflicts:[]}}},\n {example_case:'incomplete',api_version:'4',job:{state:'uncertain',error_code:'SYNTHETIC',result:null}}\n];\nif (!['demo','pasted'].includes(inputMode)) throw new Error('Choose demo or pasted inputMode.');\nconst responses = inputMode === 'demo' ? demo : pastedResponses;\nif (!Array.isArray(responses) || responses.length === 0 || responses.length > 100) {\n  throw new Error('Supply a batch of 1 to 100 full V4 responses.');\n}\n// Keep even malformed response elements so they can be reviewed, not silently discarded.\nreturn responses.map((response, index) => ({json:{\n  input_mode: inputMode, source_index: index + 1, response: response ?? null\n}}));\n"
+      },
+      "id": "76b82eb9-c897-5496-aa63-e0c2a0d71734",
+      "name": "Load V4 response batch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Evidence confidence is not approval. The original batch remains the evidence source.\nconst object = v => v !== null && typeof v === 'object' && !Array.isArray(v);\nreturn $input.all().map((item, index) => {\n  const packet = item.json;\n  const r = packet.response;\n  const job = object(r) && object(r.job) ? r.job : null;\n  const result = job && object(job.result) ? job.result : null;\n  const evidence = result && Array.isArray(result.evidence) ? result.evidence : null;\n  const conflicts = result && Array.isArray(result.conflicts) ? result.conflicts : null;\n  const status = result && typeof result.status === 'string' ? result.status : null;\n  let queue = 'REVIEW_INCOMPLETE';\n  let reason = 'Missing, failed, incomplete, or unrecognized V4 response.';\n  if (r && r.api_version === '4' && job && job.state === 'complete' &&\n      (job.error_code === null || job.error_code === undefined) && result) {\n    queue = 'REVIEW_EVIDENCE';\n    reason = 'Uncertain assessment, missing or malformed observations, or conflicting evidence.';\n    const usableEvidence = evidence && evidence.length > 0 &&\n      evidence.every(e => object(e) && Object.keys(e).length > 0);\n    if (status === 'PROCEED' && usableEvidence && conflicts && conflicts.length === 0) {\n      queue = 'REVIEW_STANDARD';\n      reason = 'Favorable assessment with observations and no reported conflicts; verify sources before deciding.';\n    }\n  }\n  return {json: {\n    input_mode: packet.input_mode,\n    source_index: packet.source_index,\n    example_case: packet.input_mode === 'demo' && typeof r?.example_case === 'string' ? r.example_case : null,\n    job_id: typeof job?.id === 'string' ? job.id : null,\n    assessment: status,\n    job_state: typeof job?.state === 'string' ? job.state : null,\n    observations: evidence ? evidence.length : null,\n    conflicts: conflicts ? conflicts.length : null,\n    review_queue: queue,\n    reason,\n    human_review_required: true\n  }, pairedItem: {item:index}};\n});\n"
+      },
+      "id": "534c8526-2486-56bd-90c4-37af800a99df",
+      "name": "Route to human review",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Build a prioritized, actionable worklist without taking business decisions.\nconst policy = {\n  REVIEW_INCOMPLETE: {priority: 1, checklist: [\n    'Locate the original response using source_index or job_id.',\n    'Check job state, error code and response contract. Obtain a complete response through an authorized process if needed.'\n  ]},\n  REVIEW_EVIDENCE: {priority: 2, checklist: [\n    'Inspect the original observations and conflicts, including sources and dates.',\n    'Reconcile identity fields and missing information with authoritative source records.'\n  ]},\n  REVIEW_STANDARD: {priority: 3, checklist: [\n    'Confirm that source records correspond to the intended business.',\n    'Review evidence freshness and limitations before any consequential decision.'\n  ]}\n};\nconst items = $input.all();\nif (items.length === 0) throw new Error('No review records received.');\nconst counts = {REVIEW_INCOMPLETE:0, REVIEW_EVIDENCE:0, REVIEW_STANDARD:0};\nconst records = items.map(({json:r}) => {\n  const queue = Object.hasOwn(policy, r.review_queue) ? r.review_queue : 'REVIEW_INCOMPLETE';\n  counts[queue]++;\n  return {\n    ...r,\n    review_queue: queue,\n    priority: policy[queue].priority,\n    review_status: 'PENDING_HUMAN_REVIEW',\n    human_review_required: true,\n    next_steps: [...policy[queue].checklist, 'Record the reviewer decision and supporting evidence separately.']\n  };\n});\nrecords.sort((a,b) => a.priority - b.priority || a.source_index - b.source_index);\nreturn [{\n  json: {\n    input_mode: records[0].input_mode,\n    total_records: records.length,\n    queue_counts: counts,\n    human_review_required: true,\n    decision: 'NOT_MADE',\n    review_worklist: records\n  },\n  pairedItem: items.map((_,item) => ({item}))\n}];\n"
+      },
+      "id": "be9386d4-4eb3-5f0e-bcb3-b5b5b084f525",
+      "name": "Build prioritized review worklist",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "# Tutorial: Build a business verification review queue\n\n### How it works\nLearn how to handle an AgentVerify V4 business verification response without confusing a favorable assessment with final approval. A manual trigger loads a batch of responses, classifies each record by evidence quality and job completeness, and builds a prioritized worklist with an actionable human-review checklist. You can practice with four fictional scenarios or reuse the review logic with previously obtained responses.\n\n### Setup\n1. Import the workflow into n8n. Leave **Load V4 response batch** in demo mode and run **Execute workflow**. No credentials, subscription, or external service is needed.\n2. Inspect **Route to human review** and compare the favorable, conflicting, unknown and incomplete examples.\n3. Inspect **Build prioritized review worklist**. Expect four records: one incomplete, two evidence reviews and one standard review, in that priority order. Every item remains pending human review; decision is NOT_MADE.\n4. Try your own previously obtained V4 responses: set inputMode to pasted in the batch node and fill pastedResponses with 1–100 full response objects, not request bodies. Inspect the worklist and use source_index or job_id to find each original response.\n\n### Customization\nAdapt reviewer checklists and priority order to your process. Preserve human review for all results. The workflow does not call the API, verify a business, or approve anyone. Retain original evidence securely; remove real input data before sharing this workflow.",
+        "width": 545,
+        "height": 800,
+        "color": 1
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -600,
+        -130
+      ],
+      "id": "54422316-e4c7-42d0-b26e-25f1de4e50df",
+      "name": "Tutorial overview"
+    },
+    {
+      "parameters": {
+        "content": "## 1. Start and load a batch\nThe manual trigger uses synthetic examples or previously collected V4 responses. No HTTP requests or credentials are used.",
+        "width": 530,
+        "height": 310,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -50,
+        -100
+      ],
+      "id": "27d9d0aa-a135-4279-bcac-d90af16111a9",
+      "name": "Start and load batch"
+    },
+    {
+      "parameters": {
+        "content": "## 2. Classify evidence and build a worklist\nCompare review categories, queue counts and next steps. Every record is routed to a human reviewer.",
+        "width": 560,
+        "height": 310,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        540,
+        -100
+      ],
+      "id": "f349c1c5-b737-4247-ae9b-2b43b3681c40",
+      "name": "Route and prioritize reviews"
+    }
+  ],
+  "connections": {
+    "Start manually": {
+      "main": [
+        [
+          {
+            "node": "Load V4 response batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load V4 response batch": {
+      "main": [
+        [
+          {
+            "node": "Route to human review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route to human review": {
+      "main": [
+        [
+          {
+            "node": "Build prioritized review worklist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

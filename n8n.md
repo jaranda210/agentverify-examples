@@ -25,3 +25,7 @@ live-tested n8n workflow, and does not require a hosted n8n subscription.
 See [AgentVerify on RapidAPI](https://rapidapi.com/txagentverify/api/agentverify)
 and explicitly select version 0.4.0. For BASIC, start with five available
 verification credits per month and check the marketplace limits.
+
+## Ready-to-import offline tutorial
+
+The [tested n8n review tutorial](n8n/README.md) is available separately from this manual HTTP configuration outline. It processes synthetic or previously obtained V4 responses and makes no live requests.
